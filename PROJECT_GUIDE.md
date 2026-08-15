@@ -1,6 +1,6 @@
 # File Browser 私有网盘/文件共享服务器 交付与使用维护指南
 
-> 🚀 **最新预编译发布包下载**：[FileBrowser Desktop v1.0.3 (内置高清图标版)](https://github.com/zailushang2010/filebrowser-desktop/releases/tag/v1.0.3)
+> 🚀 **最新预编译发布包下载**：[FileBrowser Desktop v1.0.4 (Go 原生内嵌图标稳定版)](https://github.com/zailushang2010/filebrowser-desktop/releases/tag/v1.0.4)
 
 ---
 
@@ -13,7 +13,7 @@
 ## 📌 1. 项目简介与架构设计
 
 本项目基于开源轻量级文件管理系统 File Browser 进行深度桌面化封装，专为 Windows 服务器与个人共享场景定制：
-- **后端内核**：`filebrowser.exe` (Go 语言高性能文件服务内核，已注入高清 Windows 资源图标)
+- **后端内核**：`filebrowser.exe` (Go 语言高性能文件服务内核，通过 `resource.syso` 原生内嵌 Win32 图标，绝对稳定)
 - **桌面控制台**：`FileBrowser_GUI.exe` (基于 C# .NET WinForm 架构开发，内置高清图标)
 - **适配兼容性**：完美兼容 Windows 7 / Windows 10 / Windows 11 及 Windows Server 各版系统，锁定为全中文交互环境 (`zh-cn`)。
 
@@ -26,7 +26,7 @@
 - **技术亮点**：采用 `Opacity = 0` 瞬时透明度归零技巧，彻底攻克 Windows 7 / DWM 桌面窗口渐变残影滞留问题。
 
 ### 🌐 2. WebDAV 共享与本地网络驱动器映射助手
-- **特性描述**：内置专用的 **WebDAV 挂载助手**（控制台点击 **`[WebDAV 挂载助手]`** 即可呼出）。
+- **特性描述**：内置专用的 **WebDAV 挂载助手**（控制台与网页前端侧边栏菜单均可呼出）。
 - **映射本地 Z 盘**：支持一键将共享网盘映射为 Windows 本地 `Z:\` 盘，像操作本地硬盘一样方便；
 - **多端连接指引**：内置 Windows 资源管理器、Mac Finder 以及手机端（Infuse / nPlayer / ES文件浏览器）的连接 SOP 指导。
 
@@ -67,8 +67,9 @@
 ### 📁 项目核心目录文件清单
 ```
 e:\github\filebrowser-master\
-├── filebrowser.exe              # 核心 Go 文件服务内核 (已注入高清 Win32 图标)
+├── filebrowser.exe              # 核心 Go 文件服务内核 (原生链接 Win32 图标)
 ├── FileBrowser_GUI.exe          # C# 编译生成的桌面控制台主程序 (内置图标)
+├── resource.syso                # Go 语言 Win32 资源 COFF 对象
 ├── app.ico                      # 控制台与托盘高清图标
 ├── PROJECT_GUIDE.md             # 本运维使用交付文档
 ├── img/gui_preview.png          # 控制台界面预览图
@@ -77,20 +78,23 @@ e:\github\filebrowser-master\
 │   └── FormMain.cs              # 界面源码镜像同步副本
 ```
 
-### 🔨 重新编译命令行 (使用 Windows 内置 C# 编译器)
-系统无需安装重型 Visual Studio，使用 Windows 系统自带的 .NET Framework 编译器即可一键打包：
-
-```powershell
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /win32icon:e:\github\filebrowser-master\app.ico /out:e:\github\filebrowser-master\FileBrowser_GUI.exe e:\github\filebrowser-master\gui_launcher\MainForm.cs
-```
+### 🔨 重新编译命令行
+1. **重新编译 Go 服务端 (含图标)**：
+   ```powershell
+   go build -ldflags "-s -w" -o filebrowser.exe main.go
+   ```
+2. **重新编译 C# 桌面控制台 (使用 Windows 内置编译器)**：
+   ```powershell
+   C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /win32icon:e:\github\filebrowser-master\app.ico /out:e:\github\filebrowser-master\FileBrowser_GUI.exe e:\github\filebrowser-master\gui_launcher\MainForm.cs
+   ```
 
 ---
 
 ## 📖 4. 快捷使用与 WebDAV 挂载 SOP
 
 ### 1. WebDAV 映射为本地磁盘 (Z: 盘) SOP
-1. 在主控制台点击 **[WebDAV 挂载助手]** 按钮；
-2. 在弹出的看板中直接点击 **[一键映射为本地 Z: 盘]**；
+1. 在主控制台点击 **[WebDAV 挂载助手]** 按钮或网页端左侧菜单；
+2. 点击 **[一键映射为本地 Z: 盘]**；
 3. 打开“此电脑”即可看到新建的 `Z:\` 盘，所有文件与网盘同步。
 
 ### 2. 账号密码忘记得恢复 SOP
