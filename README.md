@@ -1,6 +1,6 @@
 # File Browser 桌面控制台与共享服务器 (中文交付开源版)
 
-> 📦 **预编译独立发布包下载**：[FileBrowser Desktop v1.0.0 正式发布版 (zip)](https://github.com/zailushang2010/filebrowser-desktop/releases/tag/v1.0.0)  
+> 📦 **预编译独立发布包下载**：[FileBrowser Desktop v1.0.3 正式发布版 (内置高清图标版)](https://github.com/zailushang2010/filebrowser-desktop/releases/tag/v1.0.3)  
 > 📖 **完整运维与使用指南**：[PROJECT_GUIDE.md](PROJECT_GUIDE.md)
 
 ---

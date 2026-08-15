@@ -1,6 +1,6 @@
 # File Browser 私有网盘/文件共享服务器 交付与使用维护指南
 
-> 🚀 **最新预编译发布包下载**：[FileBrowser Desktop v1.0.1 (集成 WebDAV 挂载助手)](https://github.com/zailushang2010/filebrowser-desktop/releases/tag/v1.0.1)
+> 🚀 **最新预编译发布包下载**：[FileBrowser Desktop v1.0.3 (内置高清图标版)](https://github.com/zailushang2010/filebrowser-desktop/releases/tag/v1.0.3)
 
 ---
 
@@ -13,8 +13,8 @@
 ## 📌 1. 项目简介与架构设计
 
 本项目基于开源轻量级文件管理系统 File Browser 进行深度桌面化封装，专为 Windows 服务器与个人共享场景定制：
-- **后端内核**：`filebrowser.exe` (Go 语言高性能文件服务内核)
-- **桌面控制台**：`FileBrowser_GUI.exe` (基于 C# .NET WinForm 架构开发)
+- **后端内核**：`filebrowser.exe` (Go 语言高性能文件服务内核，已注入高清 Windows 资源图标)
+- **桌面控制台**：`FileBrowser_GUI.exe` (基于 C# .NET WinForm 架构开发，内置高清图标)
 - **适配兼容性**：完美兼容 Windows 7 / Windows 10 / Windows 11 及 Windows Server 各版系统，锁定为全中文交互环境 (`zh-cn`)。
 
 ---
@@ -67,8 +67,8 @@
 ### 📁 项目核心目录文件清单
 ```
 e:\github\filebrowser-master\
-├── filebrowser.exe              # 核心 Go 文件服务内核
-├── FileBrowser_GUI.exe          # C# 编译生成的桌面控制台主程序
+├── filebrowser.exe              # 核心 Go 文件服务内核 (已注入高清 Win32 图标)
+├── FileBrowser_GUI.exe          # C# 编译生成的桌面控制台主程序 (内置图标)
 ├── app.ico                      # 控制台与托盘高清图标
 ├── PROJECT_GUIDE.md             # 本运维使用交付文档
 ├── img/gui_preview.png          # 控制台界面预览图
