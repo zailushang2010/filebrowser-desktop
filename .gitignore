@@ -1,0 +1,45 @@
+# 运行时数据库与备份文件 (保护敏感数据)
+*.db
+*.db.bak
+*.bak
+_old
+
+# 大文件 zip 压缩包忽略 (避免突破 GitHub 100MB 上限)
+*.zip
+
+# 多盘符汇总模式创建的临时虚拟目录与链接
+/VirtualAllDrives/
+
+# 控制台导出的运行日志文件
+filebrowser_log_*.txt
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# C# / .NET 编译中间文件与调试文件
+bin/
+obj/
+*.pdb
+*.suo
+*.user
+*.ntvs*
+*.njsproj
+*.sln
+*.sw*
+
+# IDE 与系统临时文件
+.idea/
+.vscode/
+.DS_Store
+.venv
+
+# 前端构建临时产物
+node_modules/
+/frontend/dist/*
+!/frontend/dist/.gitkeep
+
+# 架构与运维开发工具文件
+default.nix
+Dockerfile.dev
+rice-box.go
