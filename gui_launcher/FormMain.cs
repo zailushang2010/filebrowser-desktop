@@ -57,6 +57,7 @@ namespace FileBrowserGUI
         private Button btnStart;
         private Button btnStop;
         private Button btnOpenBrowser;
+        private Button btnWebDav;
         private Button btnResetPwd;
         private Button btnDbManage;
         private ContextMenuStrip dbMenu;
@@ -341,10 +342,10 @@ namespace FileBrowserGUI
             btnShowQR.Click += BtnShowQR_Click;
             this.Controls.Add(btnShowQR);
 
-            // 6. 核心操作与数据库管理整合区
+            // 6. 核心操作区 (包含 WebDAV 挂载助手，精准布局)
             btnStart = new Button();
             btnStart.Text = "启动服务";
-            btnStart.Bounds = new Rectangle(15, 222, 125, 38);
+            btnStart.Bounds = new Rectangle(15, 222, 110, 38);
             btnStart.BackColor = Color.FromArgb(40, 167, 69);
             btnStart.ForeColor = Color.White;
             btnStart.FlatStyle = FlatStyle.Flat;
@@ -354,7 +355,7 @@ namespace FileBrowserGUI
 
             btnStop = new Button();
             btnStop.Text = "停止服务";
-            btnStop.Bounds = new Rectangle(148, 222, 125, 38);
+            btnStop.Bounds = new Rectangle(130, 222, 110, 38);
             btnStop.BackColor = Color.FromArgb(220, 53, 69);
             btnStop.ForeColor = Color.White;
             btnStop.FlatStyle = FlatStyle.Flat;
@@ -365,7 +366,7 @@ namespace FileBrowserGUI
 
             btnOpenBrowser = new Button();
             btnOpenBrowser.Text = "打开网盘网页";
-            btnOpenBrowser.Bounds = new Rectangle(281, 222, 145, 38);
+            btnOpenBrowser.Bounds = new Rectangle(245, 222, 135, 38);
             btnOpenBrowser.BackColor = Color.FromArgb(0, 123, 255);
             btnOpenBrowser.ForeColor = Color.White;
             btnOpenBrowser.FlatStyle = FlatStyle.Flat;
@@ -373,9 +374,19 @@ namespace FileBrowserGUI
             btnOpenBrowser.Click += BtnOpenBrowser_Click;
             this.Controls.Add(btnOpenBrowser);
 
+            btnWebDav = new Button();
+            btnWebDav.Text = "WebDAV 挂载助手";
+            btnWebDav.Bounds = new Rectangle(385, 222, 135, 38);
+            btnWebDav.BackColor = Color.FromArgb(111, 66, 193);
+            btnWebDav.ForeColor = Color.White;
+            btnWebDav.FlatStyle = FlatStyle.Flat;
+            btnWebDav.FlatAppearance.BorderSize = 0;
+            btnWebDav.Click += BtnWebDav_Click;
+            this.Controls.Add(btnWebDav);
+
             btnResetPwd = new Button();
             btnResetPwd.Text = "重置密码";
-            btnResetPwd.Bounds = new Rectangle(434, 222, 115, 38);
+            btnResetPwd.Bounds = new Rectangle(525, 222, 95, 38);
             btnResetPwd.Click += BtnResetPwd_Click;
             this.Controls.Add(btnResetPwd);
 
@@ -389,7 +400,7 @@ namespace FileBrowserGUI
 
             btnDbManage = new Button();
             btnDbManage.Text = "数据库管理 ▼";
-            btnDbManage.Bounds = new Rectangle(557, 222, 213, 38);
+            btnDbManage.Bounds = new Rectangle(625, 222, 145, 38);
             btnDbManage.Click += (s, e) => dbMenu.Show(btnDbManage, new Point(0, btnDbManage.Height));
             this.Controls.Add(btnDbManage);
 
@@ -446,6 +457,7 @@ namespace FileBrowserGUI
             trayMenu = new ContextMenuStrip();
             trayMenu.Items.Add("显示主界面", null, (s, e) => ShowWindow());
             trayMenu.Items.Add("打开网盘网页", null, (s, e) => BtnOpenBrowser_Click(null, null));
+            trayMenu.Items.Add("WebDAV 挂载助手...", null, (s, e) => BtnWebDav_Click(null, null));
             trayMenu.Items.Add("复制局域网地址", null, (s, e) => BtnCopyLanIP_Click(null, null));
             trayMenu.Items.Add("手机扫码", null, (s, e) => BtnShowQR_Click(null, null));
             trayMenu.Items.Add("-");
@@ -466,7 +478,15 @@ namespace FileBrowserGUI
 
             this.FormClosing += MainForm_FormClosing;
 
-            AppendLog("控制台初始化完成。全局单实例互斥锁与窗口激活机制已生效。");
+            AppendLog("控制台初始化完成。WebDAV 挂载助手模块已集成。");
+        }
+
+        private void BtnWebDav_Click(object sender, EventArgs e)
+        {
+            using (WebDavForm form = new WebDavForm(txtLanIP.Text, cboPort.Text.Trim()))
+            {
+                form.ShowDialog(this);
+            }
         }
 
         private void StartFileWatcher(string watchPath)
@@ -1394,6 +1414,159 @@ namespace FileBrowserGUI
             catch (Exception ex)
             {
                 MessageBox.Show("设置开机自启失败：" + ex.Message, "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+    }
+
+    public class WebDavForm : Form
+    {
+        private string accessUrl;
+        private string port;
+
+        public WebDavForm(string url, string currentPort)
+        {
+            this.accessUrl = url;
+            this.port = currentPort;
+            InitializeUI();
+        }
+
+        private void InitializeUI()
+        {
+            this.Text = "WebDAV 共享与本地网络驱动器映射助手";
+            this.Size = new Size(580, 480);
+            this.StartPosition = FormStartPosition.CenterParent;
+            this.FormBorderStyle = FormBorderStyle.FixedDialog;
+            this.MaximizeBox = false;
+            this.MinimizeBox = false;
+            this.BackColor = Color.White;
+            this.Font = new Font("微软雅黑", 9.5F, FontStyle.Regular, GraphicsUnit.Point);
+
+            Label lblTitle = new Label();
+            lblTitle.Text = "WebDAV 局域网网络硬盘映射看板";
+            lblTitle.Font = new Font("微软雅黑", 11F, FontStyle.Bold, GraphicsUnit.Point);
+            lblTitle.ForeColor = Color.FromArgb(111, 66, 193);
+            lblTitle.Bounds = new Rectangle(20, 15, 520, 25);
+            this.Controls.Add(lblTitle);
+
+            // WebDAV URL 地址展示
+            Label lblUrl = new Label();
+            lblUrl.Text = "WebDAV 服务连接地址：";
+            lblUrl.Bounds = new Rectangle(20, 50, 200, 20);
+            this.Controls.Add(lblUrl);
+
+            string webdavUrl = accessUrl.TrimEnd('/') + "/api/public/dl/";
+            TextBox txtWebDavUrl = new TextBox();
+            txtWebDavUrl.Bounds = new Rectangle(20, 72, 420, 25);
+            txtWebDavUrl.Text = webdavUrl;
+            txtWebDavUrl.ReadOnly = true;
+            txtWebDavUrl.BackColor = Color.White;
+            this.Controls.Add(txtWebDavUrl);
+
+            Button btnCopyWebDav = new Button();
+            btnCopyWebDav.Text = "复制地址";
+            btnCopyWebDav.Bounds = new Rectangle(448, 70, 95, 28);
+            btnCopyWebDav.Click += (s, e) =>
+            {
+                try
+                {
+                    Clipboard.SetText(webdavUrl);
+                    MessageBox.Show("WebDAV 共享连接地址已复制到剪贴板！\r\n" + webdavUrl, "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex) { MessageBox.Show("复制失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            };
+            this.Controls.Add(btnCopyWebDav);
+
+            // 快捷映射控制组
+            GroupBox grpMap = new GroupBox();
+            grpMap.Text = "Windows 本地网络驱动器映射";
+            grpMap.Bounds = new Rectangle(20, 110, 523, 110);
+
+            Button btnMountZ = new Button();
+            btnMountZ.Text = "一键映射为本地 Z: 盘";
+            btnMountZ.Bounds = new Rectangle(20, 30, 230, 36);
+            btnMountZ.BackColor = Color.FromArgb(0, 123, 255);
+            btnMountZ.ForeColor = Color.White;
+            btnMountZ.FlatStyle = FlatStyle.Flat;
+            btnMountZ.FlatAppearance.BorderSize = 0;
+            btnMountZ.Click += BtnMountZ_Click;
+            grpMap.Controls.Add(btnMountZ);
+
+            Button btnUnmountZ = new Button();
+            btnUnmountZ.Text = "卸载/断开本地 Z: 盘";
+            btnUnmountZ.Bounds = new Rectangle(265, 30, 230, 36);
+            btnUnmountZ.BackColor = Color.FromArgb(220, 53, 69);
+            btnUnmountZ.ForeColor = Color.White;
+            btnUnmountZ.FlatStyle = FlatStyle.Flat;
+            btnUnmountZ.FlatAppearance.BorderSize = 0;
+            btnUnmountZ.Click += BtnUnmountZ_Click;
+            grpMap.Controls.Add(btnUnmountZ);
+
+            Label lblCmdNote = new Label();
+            lblCmdNote.Text = "映射账号密码与网盘登录账号一致 (默认: admin / admin)";
+            lblCmdNote.Bounds = new Rectangle(20, 75, 480, 20);
+            lblCmdNote.ForeColor = Color.FromArgb(100, 100, 100);
+            grpMap.Controls.Add(lblCmdNote);
+
+            this.Controls.Add(grpMap);
+
+            // 多端连接指南卡片
+            GroupBox grpGuide = new GroupBox();
+            grpGuide.Text = "多端 WebDAV 挂载指南";
+            grpGuide.Bounds = new Rectangle(20, 230, 523, 190);
+
+            TextBox txtGuide = new TextBox();
+            txtGuide.Bounds = new Rectangle(15, 25, 493, 150);
+            txtGuide.Multiline = true;
+            txtGuide.ReadOnly = true;
+            txtGuide.ScrollBars = ScrollBars.Vertical;
+            txtGuide.BackColor = Color.FromArgb(248, 249, 250);
+            txtGuide.Text = string.Format(
+                "【1. Windows 资源管理器映射】\r\n" +
+                "打开“计算机/此电脑” -> 点击菜单栏“映射网络驱动器” -> 输入上方 WebDAV 地址即可把网盘映射为本地盘符。\r\n\r\n" +
+                "【2. Mac 苹果电脑 Finder 连接】\r\n" +
+                "打开 Finder 访达 -> 快捷键 Cmd + K -> 输入 WebDAV 连接地址 -> 输入登录账号密码即可挂载。\r\n\r\n" +
+                "【3. 手机/平板播放器直连 (Infuse / nPlayer / ES文件浏览器)】\r\n" +
+                "在 App 中新增 WebDAV 存储源，服务器填局域网 IP，端口填 {0}，路径填 /api/public/dl/ 即可顺畅播放网盘视频。", port);
+            grpGuide.Controls.Add(txtGuide);
+
+            this.Controls.Add(grpGuide);
+        }
+
+        private void BtnMountZ_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = "cmd.exe";
+                psi.Arguments = string.Format("/c net use Z: \"{0}\" /user:admin admin", accessUrl.TrimEnd('/'));
+                psi.CreateNoWindow = true;
+                psi.UseShellExecute = false;
+                using (Process p = Process.Start(psi)) { p.WaitForExit(3000); }
+
+                MessageBox.Show("网络驱动器已映射！请打开“此电脑”查看 Z: 盘。\r\n如果提示失败，可以手动在“此电脑”中点击【映射网络驱动器】输入 WebDAV 地址。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("映射失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void BtnUnmountZ_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = "cmd.exe";
+                psi.Arguments = "/c net use Z: /delete /y";
+                psi.CreateNoWindow = true;
+                psi.UseShellExecute = false;
+                using (Process p = Process.Start(psi)) { p.WaitForExit(3000); }
+
+                MessageBox.Show("已成功断开本地 Z: 盘映射！", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("卸载驱动器失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }
