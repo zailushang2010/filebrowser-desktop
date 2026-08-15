@@ -40,6 +40,17 @@
       <div>
         <button
           class="action"
+          @click="showWebDav"
+          aria-label="WebDAV 挂载"
+          title="WebDAV 本地挂载指南"
+          style="color: #6f42c1;"
+        >
+          <i class="material-icons">dns</i>
+          <span>WebDAV 挂载指南</span>
+        </button>
+
+        <button
+          class="action"
           @click="toSettings"
           :aria-label="$t('sidebar.settings')"
           :title="$t('sidebar.settings')"
@@ -185,6 +196,9 @@ export default {
     toSettings() {
       this.$router.push({ path: "/settings" }, () => {});
       this.$store.commit("closeHovers");
+    },
+    showWebDav() {
+      this.$store.commit("showHover", "webDavHelp");
     },
     help() {
       this.$store.commit("showHover", "help");
