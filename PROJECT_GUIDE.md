@@ -1,6 +1,12 @@
 # File Browser 私有网盘/文件共享服务器 交付与使用维护指南
 
-本文档全面记录了本 **File Browser 桌面控制台与局域网文件共享服务器** 的技术架构、功能特性、运维使用方法与编译指南，便于日常维护与后续二次开发。
+> 🚀 **快速下载预编译发布包**：[FileBrowser Desktop v1.0.0 正式发布版 (zip)](https://github.com/zailushang2010/filebrowser-desktop/releases/tag/v1.0.0)
+
+---
+
+## 🖼️ 软件界面全景图
+
+![File Browser 桌面控制台界面](img/gui_preview.png)
 
 ---
 
@@ -60,6 +66,7 @@ e:\github\filebrowser-master\
 ├── FileBrowser_GUI.exe          # C# 编译生成的桌面控制台主程序
 ├── app.ico                      # 控制台与托盘高清图标
 ├── PROJECT_GUIDE.md             # 本运维使用交付文档
+├── img/gui_preview.png          # 控制台界面预览图
 ├── gui_launcher\
 │   ├── MainForm.cs              # 控制台主界面 C# 源码 (主开发文件)
 │   └── FormMain.cs              # 界面源码镜像同步副本

@@ -1,7 +1,13 @@
-# File Browser 桌面控制台与共享服务器 (中文交付版)
+# File Browser 桌面控制台与共享服务器 (中文交付开源版)
 
-> [!NOTE]
-> 📖 **项目运维与交付指南文档**：请直接查看 [PROJECT_GUIDE.md](PROJECT_GUIDE.md) 获取详细的编译、部署、运维与使用说明。
+> 📦 **预编译独立发布包下载**：[FileBrowser Desktop v1.0.0 正式发布版 (zip)](https://github.com/zailushang2010/filebrowser-desktop/releases/tag/v1.0.0)  
+> 📖 **完整运维与使用指南**：[PROJECT_GUIDE.md](PROJECT_GUIDE.md)
+
+---
+
+## 🖼️ 控制台界面展示
+
+![File Browser 桌面控制台界面](img/gui_preview.png)
 
 ---
 
