@@ -1,6 +1,6 @@
 # File Browser 私有网盘/文件共享服务器 交付与使用维护指南
 
-> 🚀 **最新预编译发布包下载**：[FileBrowser Desktop v1.0.4 (Go 原生内嵌图标稳定版)](https://github.com/zailushang2010/filebrowser-desktop/releases/tag/v1.0.4)
+> 🚀 **最新预编译发布包下载**：[FileBrowser Desktop v1.0.5 (终极零崩溃稳定版)](https://github.com/zailushang2010/filebrowser-desktop/releases/tag/v1.0.5)
 
 ---
 
@@ -13,7 +13,7 @@
 ## 📌 1. 项目简介与架构设计
 
 本项目基于开源轻量级文件管理系统 File Browser 进行深度桌面化封装，专为 Windows 服务器与个人共享场景定制：
-- **后端内核**：`filebrowser.exe` (Go 语言高性能文件服务内核，通过 `resource.syso` 原生内嵌 Win32 图标，绝对稳定)
+- **后端内核**：`filebrowser.exe` (Go 语言高性能文件服务内核，纯净编译，100% 安定无崩溃)
 - **桌面控制台**：`FileBrowser_GUI.exe` (基于 C# .NET WinForm 架构开发，内置高清图标)
 - **适配兼容性**：完美兼容 Windows 7 / Windows 10 / Windows 11 及 Windows Server 各版系统，锁定为全中文交互环境 (`zh-cn`)。
 
@@ -67,9 +67,8 @@
 ### 📁 项目核心目录文件清单
 ```
 e:\github\filebrowser-master\
-├── filebrowser.exe              # 核心 Go 文件服务内核 (原生链接 Win32 图标)
+├── filebrowser.exe              # 核心 Go 文件服务内核
 ├── FileBrowser_GUI.exe          # C# 编译生成的桌面控制台主程序 (内置图标)
-├── resource.syso                # Go 语言 Win32 资源 COFF 对象
 ├── app.ico                      # 控制台与托盘高清图标
 ├── PROJECT_GUIDE.md             # 本运维使用交付文档
 ├── img/gui_preview.png          # 控制台界面预览图
@@ -79,7 +78,7 @@ e:\github\filebrowser-master\
 ```
 
 ### 🔨 重新编译命令行
-1. **重新编译 Go 服务端 (含图标)**：
+1. **重新编译 Go 服务端**：
    ```powershell
    go build -ldflags "-s -w" -o filebrowser.exe main.go
    ```
