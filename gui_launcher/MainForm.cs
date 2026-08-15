@@ -772,19 +772,42 @@ namespace FileBrowserGUI
 
         private string GetLocalIPAddress()
         {
+            string firstPublic = null;
+            string firstApipa = null;
             try
             {
                 var host = Dns.GetHostEntry(Dns.GetHostName());
                 foreach (var ip in host.AddressList)
                 {
-                    if (ip.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ip))
+                    if (ip.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ip))
+                    {
+                        continue;
+                    }
+                    byte[] b = ip.GetAddressBytes();
+                    if (b[0] == 169 && b[1] == 254)
+                    {
+                        if (firstApipa == null) firstApipa = ip.ToString();
+                        continue;
+                    }
+                    if (IsPrivateIPv4(b))
                     {
                         return ip.ToString();
                     }
+                    if (firstPublic == null) firstPublic = ip.ToString();
                 }
             }
             catch { }
+            if (firstPublic != null) return firstPublic;
+            if (firstApipa != null) return firstApipa;
             return "127.0.0.1";
+        }
+
+        private static bool IsPrivateIPv4(byte[] b)
+        {
+            if (b[0] == 10) return true;
+            if (b[0] == 192 && b[1] == 168) return true;
+            if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;
+            return false;
         }
 
         private bool IsPortInUse(int port)
@@ -1046,8 +1069,8 @@ namespace FileBrowserGUI
             psi.UseShellExecute = false;
             psi.RedirectStandardOutput = true;
             psi.RedirectStandardError = true;
-            psi.StandardOutputEncoding = Encoding.Default;
-            psi.StandardErrorEncoding = Encoding.Default;
+            psi.StandardOutputEncoding = new UTF8Encoding(false);
+            psi.StandardErrorEncoding = new UTF8Encoding(false);
             psi.WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory;
 
             try
@@ -1454,7 +1477,7 @@ namespace FileBrowserGUI
             lblUrl.Bounds = new Rectangle(20, 50, 200, 20);
             this.Controls.Add(lblUrl);
 
-            string webdavUrl = accessUrl.TrimEnd('/') + "/api/public/dl/";
+            string webdavUrl = accessUrl.TrimEnd('/') + "/dav/";
             TextBox txtWebDavUrl = new TextBox();
             txtWebDavUrl.Bounds = new Rectangle(20, 72, 420, 25);
             txtWebDavUrl.Text = webdavUrl;
@@ -1526,7 +1549,7 @@ namespace FileBrowserGUI
                 "【2. Mac 苹果电脑 Finder 连接】\r\n" +
                 "打开 Finder 访达 -> 快捷键 Cmd + K -> 输入 WebDAV 连接地址 -> 输入登录账号密码即可挂载。\r\n\r\n" +
                 "【3. 手机/平板播放器直连 (Infuse / nPlayer / ES文件浏览器)】\r\n" +
-                "在 App 中新增 WebDAV 存储源，服务器填局域网 IP，端口填 {0}，路径填 /api/public/dl/ 即可顺畅播放网盘视频。", port);
+                "在 App 中新增 WebDAV 存储源，服务器填局域网 IP，端口填 {0}，路径填 /dav/ ，账号密码与网盘登录一致。", port);
             grpGuide.Controls.Add(txtGuide);
 
             this.Controls.Add(grpGuide);
@@ -1534,21 +1557,60 @@ namespace FileBrowserGUI
 
         private void BtnMountZ_Click(object sender, EventArgs e)
         {
+            string davUrl = accessUrl.TrimEnd('/') + "/dav";
             try
             {
+                // Windows WebDAV 客户端默认禁止 HTTP Basic，需放行并启动 WebClient
+                RunHidden("reg.exe", "add \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\WebClient\\Parameters\" /v BasicAuthLevel /t REG_DWORD /d 2 /f");
+                RunHidden("net.exe", "start WebClient");
+
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = "cmd.exe";
-                psi.Arguments = string.Format("/c net use Z: \"{0}\" /user:admin admin", accessUrl.TrimEnd('/'));
+                psi.Arguments = string.Format("/c net use Z: \"{0}\" /user:admin admin /persistent:no", davUrl);
                 psi.CreateNoWindow = true;
                 psi.UseShellExecute = false;
-                using (Process p = Process.Start(psi)) { p.WaitForExit(3000); }
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardError = true;
+                using (Process p = Process.Start(psi))
+                {
+                    string stdout = p.StandardOutput.ReadToEnd();
+                    string stderr = p.StandardError.ReadToEnd();
+                    p.WaitForExit(8000);
+                    if (p.ExitCode != 0)
+                    {
+                        MessageBox.Show(
+                            "映射失败。请用管理员身份运行控制台后再试。\r\n\r\n" +
+                            "也可手动：此电脑 -> 映射网络驱动器 -> 文件夹填：\r\n" + davUrl +
+                            "\r\n账号密码与网盘登录一致（默认 admin / admin）。\r\n\r\n" +
+                            stdout + stderr,
+                            "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                }
 
-                MessageBox.Show("网络驱动器已映射！请打开“此电脑”查看 Z: 盘。\r\n如果提示失败，可以手动在“此电脑”中点击【映射网络驱动器】输入 WebDAV 地址。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("网络驱动器已映射！请打开“此电脑”查看 Z: 盘。\r\n地址：" + davUrl, "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
                 MessageBox.Show("映射失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private static void RunHidden(string fileName, string arguments)
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = fileName;
+                psi.Arguments = arguments;
+                psi.CreateNoWindow = true;
+                psi.UseShellExecute = false;
+                using (Process p = Process.Start(psi))
+                {
+                    if (p != null) p.WaitForExit(3000);
+                }
+            }
+            catch { }
         }
 
         private void BtnUnmountZ_Click(object sender, EventArgs e)

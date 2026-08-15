@@ -7,6 +7,9 @@ _old
 # 大文件 zip 压缩包忽略 (避免突破 GitHub 100MB 上限)
 *.zip
 
+# 本机解压的 Win7 工具链（源 zip 已在仓库根目录）
+/tools/go1.20.14/
+
 # 多盘符汇总模式创建的临时虚拟目录与链接
 /VirtualAllDrives/
 

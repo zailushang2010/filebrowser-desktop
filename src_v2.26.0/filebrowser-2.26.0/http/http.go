@@ -43,6 +43,7 @@ func NewHandler(
 	}
 
 	r.HandleFunc("/health", healthHandler)
+	r.PathPrefix("/dav").Handler(newWebDAVHandler(store, server))
 	r.PathPrefix("/static").Handler(static)
 	r.NotFoundHandler = index
 

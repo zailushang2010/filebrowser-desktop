@@ -2,8 +2,10 @@ package http
 
 import (
 	"log"
+	"net"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/tomasen/realip"
 
@@ -66,9 +68,16 @@ func handle(fn handleFunc, prefix string, store *storage.Storage, server *settin
 			server:   server,
 		})
 
-		if status >= 400 || err != nil {
-			clientIP := realip.FromRequest(r)
-			log.Printf("%s: %v %s %v", r.URL.Path, status, clientIP, err)
+		if (status >= 400 || err != nil) && !isQuietUnauthorized(r.URL.Path, status, err) {
+			clientIP := sanitizeClientIP(realip.FromRequest(r))
+			if clientIP == "" {
+				clientIP = sanitizeClientIP(r.RemoteAddr)
+			}
+			if err != nil {
+				log.Printf("%s: %d %s %v", r.URL.Path, status, clientIP, err)
+			} else {
+				log.Printf("%s: %d %s", r.URL.Path, status, clientIP)
+			}
 		}
 
 		if status != 0 {
@@ -79,4 +88,25 @@ func handle(fn handleFunc, prefix string, store *storage.Storage, server *settin
 	})
 
 	return stripPrefix(prefix, handler)
+}
+
+func isQuietUnauthorized(path string, status int, err error) bool {
+	return err == nil && status == http.StatusUnauthorized && strings.HasSuffix(path, "/renew")
+}
+
+// sanitizeClientIP strips :port and Windows/IPv6 zone IDs
+// (e.g. "169.254.138.203%本地连接") so logs stay readable.
+func sanitizeClientIP(ip string) string {
+	ip = strings.TrimSpace(ip)
+	if ip == "" {
+		return ""
+	}
+	if host, _, err := net.SplitHostPort(ip); err == nil {
+		ip = host
+	}
+	ip = strings.Trim(ip, "[]")
+	if i := strings.Index(ip, "%"); i >= 0 {
+		ip = ip[:i]
+	}
+	return ip
 }

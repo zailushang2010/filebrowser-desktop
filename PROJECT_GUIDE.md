@@ -78,10 +78,17 @@ e:\github\filebrowser-master\
 ```
 
 ### 🔨 重新编译命令行
-1. **重新编译 Go 服务端**：
+1. **重新编译 Go 服务端（Windows 7 兼容，带图标）**：
    ```powershell
-   go build -ldflags "-s -w" -o filebrowser.exe main.go
+   # 必须用 Go 1.20.14 + package 模式。不要写 go build main.go（会丢掉图标）。
+   # 不要对 Go 编译出的 exe 做 UpdateResource / 图标注入，会破坏 PE 导致 0xc0000005。
+   powershell -ExecutionPolicy Bypass -File .\build-win7.ps1
    ```
+   Windows 10/11 若要用当前仓库的新内核，必须用系统里的新版 Go，且同样走 package 模式：
+   ```powershell
+   go build -trimpath -ldflags "-s -w" -o filebrowser.exe .
+   ```
+   注意：Go 1.22 及以上无法在 Windows 7 上运行（`asmstdcall` / `PC=0x0` / `0xc0000005`）。
 2. **重新编译 C# 桌面控制台 (使用 Windows 内置编译器)**：
    ```powershell
    C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /win32icon:e:\github\filebrowser-master\app.ico /out:e:\github\filebrowser-master\FileBrowser_GUI.exe e:\github\filebrowser-master\gui_launcher\MainForm.cs
@@ -92,9 +99,11 @@ e:\github\filebrowser-master\
 ## 📖 4. 快捷使用与 WebDAV 挂载 SOP
 
 ### 1. WebDAV 映射为本地磁盘 (Z: 盘) SOP
-1. 在主控制台点击 **[WebDAV 挂载助手]** 按钮或网页端左侧菜单；
-2. 点击 **[一键映射为本地 Z: 盘]**；
-3. 打开“此电脑”即可看到新建的 `Z:\` 盘，所有文件与网盘同步。
+1. 先启动网盘服务，再点 **[WebDAV 挂载助手]**；
+2. 连接地址应是 `http://局域网IP:端口/dav/`（不要再用 `/api/public/dl/`，那个是分享下载，会 404）；
+3. 账号密码与网页登录相同（默认 `admin` / `admin`）；
+4. 点击 **[一键映射为本地 Z: 盘]**，或在“此电脑”里手动映射上述地址；
+5. Windows 用 HTTP 挂载时需允许 Basic 认证：以管理员运行控制台，或手动把 `WebClient\Parameters\BasicAuthLevel` 设为 `2` 并启动 `WebClient` 服务。
 
 ### 2. 账号密码忘记得恢复 SOP
 1. 点击控制台界面上的 **[重置密码]** 按钮，确认后即可将管理员 `admin` 密码重新置为 `admin`。
@@ -112,3 +121,5 @@ e:\github\filebrowser-master\
 1. **`filebrowser.exe` 必须与 `FileBrowser_GUI.exe` 同目录**：控制台启动服务时会自动检测同目录下的 `filebrowser.exe`，切勿单独移动 GUI 程序。
 2. **多盘符模式需管理员权限执行一次符号链接**：多盘符汇总使用 `mklink` 功能，普通权限下可能挂载失败，建议右键以管理员身份运行控制台。
 3. **数据库备份建议**：在进行大版本升级或批量删除文件前，可随时点击 **[数据库管理 ▼]** -> **[备份数据库]** 生成 `.db.bak` 安全副本。
+4. **Windows 7 上 `0xc0000005` / `PC=0x0` / `asmstdcall`**：这是 Go 1.21+ 运行时调用了 Win7 不存在的 API，不是图标损坏。请用 `build-win7.ps1`（Go 1.20.14 + v2.26.0 内核）重新编译 `filebrowser.exe`。
+5. **filebrowser.exe 没有图标**：必须用 `go build .`（package 模式）并保证同目录有 `resource.syso`。`go build main.go` 不会链接 `.syso`。

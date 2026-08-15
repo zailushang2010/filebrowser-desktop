@@ -53,7 +53,7 @@
         <ul style="padding-left: 1.2em; margin: 0;">
           <li><strong>Windows 资源管理器：</strong> 打开“此电脑” -> 点击菜单栏“映射网络驱动器” -> 粘贴上方 WebDAV 地址。</li>
           <li><strong>Mac 苹果电脑 Finder：</strong> 打开 Finder -> 快捷键 <code>Cmd + K</code> -> 输入上方 WebDAV 地址即可挂载。</li>
-          <li><strong>手机/平板播放器 (Infuse / nPlayer / ES文件浏览器)：</strong> 在 App 中添加 WebDAV 源，输入当前 IP 与端口直接在线播放视频。</li>
+          <li><strong>手机/平板播放器 (Infuse / nPlayer / ES文件浏览器)：</strong> 添加 WebDAV 源，路径填 <code>/dav/</code>，账号密码与网盘登录一致。</li>
         </ul>
         <div style="margin-top: 8px; font-size: 0.85em; color: #a0aec0;">
           * 映射登录账号与密码即为您的网盘登录账号密码 (默认: admin / admin)。
@@ -80,11 +80,11 @@ export default {
   computed: {
     webdavUrl() {
       const origin = window.location.origin;
-      return `${origin.replace(/\/$/, "")}/api/public/dl/`;
+      return `${origin.replace(/\/$/, "")}/dav/`;
     },
     cmdText() {
       const origin = window.location.origin.replace(/\/$/, "");
-      return `net use Z: "${origin}" /user:admin admin`;
+      return `net use Z: "${origin}/dav" /user:admin admin`;
     },
   },
   methods: {
