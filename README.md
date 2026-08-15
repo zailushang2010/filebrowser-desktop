@@ -1,45 +1,97 @@
-# File Browser 桌面控制台与共享服务器 (中文交付开源版)
+# File Browser 桌面版
 
-> 📦 **预编译独立发布包下载**：[FileBrowser Desktop v1.0.5 正式发布版 (终极零崩溃 100% 稳定版)](https://github.com/zailushang2010/filebrowser-desktop/releases/tag/v1.0.5)  
-> 📖 **完整运维与使用指南**：[PROJECT_GUIDE.md](PROJECT_GUIDE.md)
+Windows 上一键启动的私有网盘。解压后双击 `FileBrowser_GUI.exe` 即可共享文件夹，手机、电脑用浏览器访问，也支持 WebDAV 映射成本地磁盘。
+
+兼容 **Windows 7 / 10 / 11** 及 Windows Server，界面默认中文。
+
+[![下载 Release](https://img.shields.io/github/v/release/zailushang2010/filebrowser-desktop)](https://github.com/zailushang2010/filebrowser-desktop/releases/latest)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+📦 **[下载最新版](https://github.com/zailushang2010/filebrowser-desktop/releases/latest)**　·　📖 [使用说明](PROJECT_GUIDE.md)
 
 ---
 
-## 🖼️ 控制台界面展示
+## 界面
 
-![File Browser 桌面控制台界面](img/gui_preview.png)
+### 桌面控制台
+
+选目录、开端口、放行防火墙、开机自启、WebDAV 挂盘，都在这一个窗口里完成。
+
+![桌面控制台](img/gui_preview.png)
+
+### 网页端
+
+启动服务后，浏览器打开控制台里的局域网地址（默认 `http://本机IP:8080`），账号密码默认 `admin` / `admin`。
+
+| 登录 | 文件管理 | 用户与权限 |
+| :---: | :---: | :---: |
+| ![登录页](img/web_login.jpg) | ![文件列表](img/web_files.jpg) | ![用户设置](img/web_users.jpg) |
 
 ---
 
-> [!WARNING]
-> 
-> **File Browser is archived on 2026-09-01**. The last planned release has already shipped. There will be no further releases, bug fixes, or security fixes.   
+## 能做什么
 
-<p align="center">
-  <img src="./branding/banner.png" width="550"/>
-</p>
+- 把本机文件夹或整块硬盘共享到局域网
+- 网页里上传、下载、预览、改名、分享
+- WebDAV 挂到 Windows `Z:` 盘，或给 Infuse / ES 文件浏览器当网盘
+- 手机扫码直连
+- 服务崩了会自动拉起，关闭窗口可缩到托盘
 
-File Browser provides a file managing interface within a specified directory and it can be used to upload, delete, preview and edit your files. It is a **create-your-own-cloud**-kind of software where you can just install it on your server, direct it to a path and access your files through a nice web interface.
+---
 
-**Background:** [Goodbye File Browser, for Real This Time](https://hacdias.com/2026/07/28/filebrowser/), July 2026.
+## 一分钟上手
 
-## Security
+1. 从 [Releases](https://github.com/zailushang2010/filebrowser-desktop/releases/latest) 下载，解压到同一目录：
+   - `FileBrowser_GUI.exe`（双击这个）
+   - `filebrowser.exe`（内核，不要单独挪走）
+2. 选择要共享的文件夹，勾选「允许局域网设备访问」
+3. 点 **启动服务**，再点 **打开网盘网页**
+4. 用 `admin` / `admin` 登录（建议随后改密码）
 
-Published advisories are listed under [security advisories](https://github.com/filebrowser/filebrowser/security/advisories),
-and reporting instructions are in [SECURITY.md](SECURITY.md). Two known issue classes
-remain unaddressed and will not be fixed:
+同一目录拷到别的电脑也能用，不用安装。
 
-- **Command execution, runner, and hooks.** This feature is plagued with vulnerabilities across many published advisories, and would need a full rewrite to be made safe. It is disabled by default; if you re-enable it with `--disable-exec=false`, treat the ability to run commands as equivalent to shell access on the host. Background: [#5199](https://github.com/filebrowser/filebrowser/issues/5199).
-- **Session and JWT handling.** Sessions are self-contained JWTs rather than server-side identifiers, so they cannot be revoked, which means that logout, password changes, and renewal leave previously issued tokens valid until they expire, and the same refresh token can be redeemed repeatedly. Assume a leaked token is valid until expiry. Background: [#5216](https://github.com/filebrowser/filebrowser/issues/5216).
+---
 
-If you keep running File Browser, treat it as unmaintained software:
+## WebDAV 怎么用
 
-- **Do not expose it directly to the internet.** Put it behind a reverse proxy that terminates TLS and performs its own authentication.
-- **Keep the command runner disabled.** It is off by default, so leave it off. See [#5199](https://github.com/filebrowser/filebrowser/issues/5199) and [`docs/command-execution.md`](docs/command-execution.md).
-- **Run it unprivileged, inside a container**, with only the directory you intend to serve mounted into it.
+挂载地址是：
 
-## Documentation
+```text
+http://<局域网IP>:8080/dav/
+```
 
-Documentation on how to install, configure, and build this project lives in [`docs`](docs) in this repository.
+账号密码和网页登录相同。
 
-[CONTRIBUTING.md](CONTRIBUTING.md) documents how to build and develop the project, which remains useful to anyone forking it.
+| 客户端 | 做法 |
+| --- | --- |
+| Windows | 控制台点「WebDAV 挂载助手」，或「此电脑 → 映射网络驱动器」填上面的地址 |
+| 手机 Infuse / ES | 新增 WebDAV，路径填 `/dav/` |
+| 浏览器 | **不要**打开 `/dav/` 来浏览文件，请打开不带 `/dav/` 的网盘网页 |
+
+Windows 用 HTTP 挂盘时，请用管理员运行一次控制台（会放行 Basic 认证并启动 WebClient）。
+
+---
+
+## 自己编译
+
+Windows 7 能跑的内核必须用 **Go 1.20.14** 按 package 模式编译，不要写 `go build main.go`（图标会丢），也不要事后往 exe 里注图标。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build-win7.ps1
+```
+
+```powershell
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe `
+  /target:winexe /win32icon:app.ico `
+  /out:FileBrowser_GUI.exe gui_launcher\MainForm.cs
+```
+
+更细的说明见 [PROJECT_GUIDE.md](PROJECT_GUIDE.md)。
+
+---
+
+## 说明
+
+本项目在开源 [File Browser](https://github.com/filebrowser/filebrowser) 之上做了 Windows 桌面封装，内核按 Win7 兼容方式打包，并补了可用的 `/dav/` WebDAV。
+
+请只在局域网或可信网络使用，不要直接暴露到公网。命令执行功能默认关闭，请保持关闭。

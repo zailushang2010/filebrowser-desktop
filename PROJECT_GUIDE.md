@@ -1,6 +1,6 @@
 # File Browser 私有网盘/文件共享服务器 交付与使用维护指南
 
-> 🚀 **最新预编译发布包下载**：[FileBrowser Desktop v1.0.5 (终极零崩溃稳定版)](https://github.com/zailushang2010/filebrowser-desktop/releases/tag/v1.0.5)
+> 最新预编译包：[Releases](https://github.com/zailushang2010/filebrowser-desktop/releases/latest)
 
 ---
 
@@ -13,7 +13,7 @@
 ## 📌 1. 项目简介与架构设计
 
 本项目基于开源轻量级文件管理系统 File Browser 进行深度桌面化封装，专为 Windows 服务器与个人共享场景定制：
-- **后端内核**：`filebrowser.exe` (Go 语言高性能文件服务内核，纯净编译，100% 安定无崩溃)
+- **后端内核**：`filebrowser.exe`（Go 1.20.14 编译，可在 Windows 7 上运行，带图标和 `/dav/` WebDAV）
 - **桌面控制台**：`FileBrowser_GUI.exe` (基于 C# .NET WinForm 架构开发，内置高清图标)
 - **适配兼容性**：完美兼容 Windows 7 / Windows 10 / Windows 11 及 Windows Server 各版系统，锁定为全中文交互环境 (`zh-cn`)。
 
