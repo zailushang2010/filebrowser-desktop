@@ -82,7 +82,7 @@ namespace FileBrowserGUI
         private bool isExplicitExit = false;
         private bool isManualStop = false;
 
-        private List<string> selectedDriveLetters = new List<string>();
+        private List<string> selectedSharePaths = new List<string>();
 
         [STAThread]
         public static void Main(string[] args)
@@ -125,8 +125,9 @@ namespace FileBrowserGUI
         {
             exePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "filebrowser.exe");
             dbPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "filebrowser.db");
-            InitializeDefaultSelectedDrives();
+            LoadShareSources();
             InitializeUI();
+            RefreshMultiShareFolderText();
             CheckAutoStartStatus();
             UpdateLanIPDisplay();
             UpdateDriveSpaceDisplay();
@@ -163,6 +164,47 @@ namespace FileBrowserGUI
             }
         }
 
+        private string ShareSourcesFilePath()
+        {
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "share_sources.txt");
+        }
+
+        private void LoadShareSources()
+        {
+            selectedSharePaths = new List<string>();
+            try
+            {
+                string file = ShareSourcesFilePath();
+                if (File.Exists(file))
+                {
+                    string[] lines = File.ReadAllLines(file, Encoding.UTF8);
+                    for (int i = 0; i < lines.Length; i++)
+                    {
+                        string normalized = NormalizeSharePath(lines[i]);
+                        if (normalized != null && !ContainsPathIgnoreCase(selectedSharePaths, normalized))
+                        {
+                            selectedSharePaths.Add(normalized);
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            if (selectedSharePaths.Count == 0)
+            {
+                InitializeDefaultSelectedDrives();
+            }
+        }
+
+        private void SaveShareSources()
+        {
+            try
+            {
+                File.WriteAllLines(ShareSourcesFilePath(), selectedSharePaths.ToArray(), Encoding.UTF8);
+            }
+            catch { }
+        }
+
         private void InitializeDefaultSelectedDrives()
         {
             try
@@ -172,15 +214,74 @@ namespace FileBrowserGUI
                 {
                     if (drive.IsReady && (drive.DriveType == DriveType.Fixed || drive.DriveType == DriveType.Removable))
                     {
-                        string driveName = drive.Name.Replace(":\\", "").Replace(":/", "").Trim().ToUpper();
-                        if (!selectedDriveLetters.Contains(driveName))
+                        string root = Path.GetPathRoot(drive.Name);
+                        if (!string.IsNullOrEmpty(root) && !ContainsPathIgnoreCase(selectedSharePaths, root))
                         {
-                            selectedDriveLetters.Add(driveName);
+                            selectedSharePaths.Add(root);
                         }
                     }
                 }
             }
             catch { }
+        }
+
+        private static string NormalizeSharePath(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+            string p = raw.Trim().Trim('"');
+            if (p.StartsWith("#")) return null;
+            try
+            {
+                if (p.Length == 1 && char.IsLetter(p[0]))
+                {
+                    p = p + ":\\";
+                }
+                else if (p.Length == 2 && char.IsLetter(p[0]) && p[1] == ':')
+                {
+                    p = p + "\\";
+                }
+                p = Path.GetFullPath(p);
+                string root = Path.GetPathRoot(p);
+                if (!string.IsNullOrEmpty(root) &&
+                    string.Equals(p.TrimEnd('\\'), root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                {
+                    return root;
+                }
+                return p.TrimEnd('\\');
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static bool ContainsPathIgnoreCase(List<string> list, string path)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (string.Equals(list[i], path, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private string FormatShareSummary()
+        {
+            if (selectedSharePaths.Count == 0)
+            {
+                return "尚未选择共享位置，请点右侧「选择目录...」";
+            }
+            return string.Join(" ; ", selectedSharePaths.ToArray());
+        }
+
+        private void RefreshMultiShareFolderText()
+        {
+            if (chkAllDrives != null && chkAllDrives.Checked)
+            {
+                txtFolder.Text = FormatShareSummary();
+            }
         }
 
         private void InitializeUI()
@@ -236,7 +337,7 @@ namespace FileBrowserGUI
             this.Controls.Add(txtAppName);
 
             chkAllDrives = new CheckBox();
-            chkAllDrives.Text = "多盘符模式 (共享选中的多个磁盘)";
+            chkAllDrives.Text = "多目录汇总 (跨盘选择文件夹)";
             chkAllDrives.Font = new Font("微软雅黑", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
             chkAllDrives.ForeColor = Color.FromArgb(0, 102, 204);
             chkAllDrives.Bounds = new Rectangle(285, 61, 280, 22);
@@ -244,7 +345,7 @@ namespace FileBrowserGUI
             this.Controls.Add(chkAllDrives);
 
             btnSelectDrives = new Button();
-            btnSelectDrives.Text = "勾选盘符...";
+            btnSelectDrives.Text = "选择目录...";
             btnSelectDrives.Bounds = new Rectangle(575, 59, 195, 26);
             btnSelectDrives.Enabled = false;
             btnSelectDrives.Click += BtnSelectDrives_Click;
@@ -568,18 +669,25 @@ namespace FileBrowserGUI
                 {
                     long totalFree = 0;
                     long totalSize = 0;
-                    DriveInfo[] drives = DriveInfo.GetDrives();
-                    foreach (DriveInfo d in drives)
+                    List<string> countedRoots = new List<string>();
+                    for (int i = 0; i < selectedSharePaths.Count; i++)
                     {
-                        if (d.IsReady && (d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable))
+                        string root = Path.GetPathRoot(selectedSharePaths[i]);
+                        if (string.IsNullOrEmpty(root) || ContainsPathIgnoreCase(countedRoots, root))
                         {
-                            string driveName = d.Name.Replace(":\\", "").Replace(":/", "").Trim().ToUpper();
-                            if (selectedDriveLetters.Contains(driveName))
+                            continue;
+                        }
+                        try
+                        {
+                            DriveInfo d = new DriveInfo(root);
+                            if (d.IsReady)
                             {
+                                countedRoots.Add(root);
                                 totalFree += d.AvailableFreeSpace;
                                 totalSize += d.TotalSize;
                             }
                         }
+                        catch { }
                     }
                     double freeGB = totalFree / (1024.0 * 1024.0 * 1024.0);
                     double sizeGB = totalSize / (1024.0 * 1024.0 * 1024.0);
@@ -633,8 +741,9 @@ namespace FileBrowserGUI
                 btnBrowse.Enabled = false;
                 btnOpenFolder.Enabled = false;
                 btnSelectDrives.Enabled = true;
+                RefreshMultiShareFolderText();
                 UpdateDriveSpaceDisplay();
-                AppendLog("已开启多盘符共享模式。共享的盘符为：" + string.Join(" 盘, ", selectedDriveLetters.ToArray()) + " 盘");
+                AppendLog("已开启多目录汇总。当前共享：" + FormatShareSummary());
             }
             else
             {
@@ -642,6 +751,10 @@ namespace FileBrowserGUI
                 btnBrowse.Enabled = true;
                 btnOpenFolder.Enabled = true;
                 btnSelectDrives.Enabled = false;
+                if (txtFolder.Text.IndexOf(" ; ") >= 0 || txtFolder.Text.StartsWith("尚未选择"))
+                {
+                    txtFolder.Text = AppDomain.CurrentDomain.BaseDirectory;
+                }
                 UpdateDriveSpaceDisplay();
                 AppendLog("已切换为单文件夹共享模式。");
             }
@@ -649,14 +762,131 @@ namespace FileBrowserGUI
 
         private void BtnSelectDrives_Click(object sender, EventArgs e)
         {
-            using (DriveSelectForm form = new DriveSelectForm(selectedDriveLetters))
+            using (ShareSourceForm form = new ShareSourceForm(selectedSharePaths))
             {
                 if (form.ShowDialog(this) == DialogResult.OK)
                 {
-                    selectedDriveLetters = form.GetSelectedDriveLetters();
+                    selectedSharePaths = form.GetSelectedPaths();
+                    SaveShareSources();
+                    RefreshMultiShareFolderText();
                     UpdateDriveSpaceDisplay();
-                    AppendLog("已更新勾选共享盘符：" + string.Join(" 盘, ", selectedDriveLetters.ToArray()) + " 盘");
+                    AppendLog("已更新共享目录：" + FormatShareSummary());
                 }
+            }
+        }
+
+        private void ClearVirtualShareDirectory(string virtualDir)
+        {
+            if (!Directory.Exists(virtualDir))
+            {
+                return;
+            }
+
+            string[] dirs = new string[0];
+            try { dirs = Directory.GetDirectories(virtualDir); }
+            catch { }
+
+            for (int i = 0; i < dirs.Length; i++)
+            {
+                try
+                {
+                    Directory.Delete(dirs[i]);
+                }
+                catch
+                {
+                    try
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo();
+                        psi.FileName = "cmd.exe";
+                        psi.Arguments = string.Format("/c rmdir \"{0}\"", dirs[i]);
+                        psi.CreateNoWindow = true;
+                        psi.UseShellExecute = false;
+                        using (Process p = Process.Start(psi))
+                        {
+                            if (p != null) p.WaitForExit(3000);
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            try { Directory.Delete(virtualDir, false); }
+            catch { }
+        }
+
+        private static string SanitizeLinkName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "folder";
+            char[] invalid = Path.GetInvalidFileNameChars();
+            char[] chars = name.ToCharArray();
+            for (int i = 0; i < chars.Length; i++)
+            {
+                for (int j = 0; j < invalid.Length; j++)
+                {
+                    if (chars[i] == invalid[j])
+                    {
+                        chars[i] = '_';
+                        break;
+                    }
+                }
+            }
+            string cleaned = new string(chars).Trim();
+            return cleaned.Length == 0 ? "folder" : cleaned;
+        }
+
+        private static string MakeShareLinkName(string path, List<string> used)
+        {
+            string root = Path.GetPathRoot(path);
+            string letter = "X";
+            if (!string.IsNullOrEmpty(root) && root.Length >= 1)
+            {
+                letter = root.Substring(0, 1).ToUpper();
+            }
+
+            string name;
+            if (!string.IsNullOrEmpty(root) &&
+                string.Equals(path.TrimEnd('\\'), root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            {
+                name = letter + "盘";
+            }
+            else
+            {
+                string folder = Path.GetFileName(path.TrimEnd('\\', '/'));
+                name = letter + "_" + SanitizeLinkName(folder);
+            }
+
+            string candidate = name;
+            int n = 2;
+            while (ContainsPathIgnoreCase(used, candidate))
+            {
+                candidate = name + "_" + n;
+                n++;
+            }
+            used.Add(candidate);
+            return candidate;
+        }
+
+        private bool CreateDirectoryJunction(string linkPath, string targetPath)
+        {
+            ProcessStartInfo psi = new ProcessStartInfo();
+            psi.FileName = "cmd.exe";
+            psi.Arguments = string.Format("/c mklink /J \"{0}\" \"{1}\"", linkPath, targetPath);
+            psi.CreateNoWindow = true;
+            psi.UseShellExecute = false;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+            try
+            {
+                using (Process p = Process.Start(psi))
+                {
+                    if (p == null) return false;
+                    p.WaitForExit(4000);
+                    return p.ExitCode == 0 && Directory.Exists(linkPath);
+                }
+            }
+            catch
+            {
+                return false;
             }
         }
 
@@ -666,48 +896,38 @@ namespace FileBrowserGUI
 
             try
             {
-                if (Directory.Exists(virtualDir))
-                {
-                    Directory.Delete(virtualDir, true);
-                }
+                ClearVirtualShareDirectory(virtualDir);
                 Directory.CreateDirectory(virtualDir);
             }
             catch { }
 
-            try
+            List<string> usedNames = new List<string>();
+            int linked = 0;
+            for (int i = 0; i < selectedSharePaths.Count; i++)
             {
-                DriveInfo[] drives = DriveInfo.GetDrives();
-                foreach (DriveInfo drive in drives)
+                string targetPath = selectedSharePaths[i];
+                if (string.IsNullOrEmpty(targetPath) || !Directory.Exists(targetPath))
                 {
-                    if (drive.IsReady && (drive.DriveType == DriveType.Fixed || drive.DriveType == DriveType.Removable))
-                    {
-                        string driveName = drive.Name.Replace(":\\", "").Replace(":/", "").Trim().ToUpper();
-                        if (selectedDriveLetters.Contains(driveName))
-                        {
-                            string linkName = string.Format("{0}盘", driveName);
-                            string linkPath = Path.Combine(virtualDir, linkName);
-                            string targetPath = drive.Name;
+                    AppendLog("跳过不存在的目录：" + targetPath);
+                    continue;
+                }
 
-                            try
-                            {
-                                ProcessStartInfo mklinkPsi = new ProcessStartInfo();
-                                mklinkPsi.FileName = "cmd.exe";
-                                mklinkPsi.Arguments = string.Format("/c mklink /D \"{0}\" \"{1}\"", linkPath, targetPath);
-                                mklinkPsi.CreateNoWindow = true;
-                                mklinkPsi.UseShellExecute = false;
-                                using (Process p = Process.Start(mklinkPsi))
-                                {
-                                    p.WaitForExit(2000);
-                                }
-                            }
-                            catch { }
-                        }
-                    }
+                string linkName = MakeShareLinkName(targetPath, usedNames);
+                string linkPath = Path.Combine(virtualDir, linkName);
+                if (CreateDirectoryJunction(linkPath, targetPath))
+                {
+                    linked++;
+                    AppendLog(string.Format("已挂入 {0} → {1}", linkName, targetPath));
+                }
+                else
+                {
+                    AppendLog("挂载失败（可尝试以管理员运行）：" + targetPath);
                 }
             }
-            catch (Exception ex)
+
+            if (linked == 0)
             {
-                AppendLog("盘符挂载提示：" + ex.Message);
+                AppendLog("多目录汇总未成功挂入任何路径，请检查选择的文件夹是否存在。");
             }
 
             return virtualDir;
@@ -920,7 +1140,7 @@ namespace FileBrowserGUI
                 string virtualDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VirtualAllDrives");
                 if (Directory.Exists(virtualDir))
                 {
-                    Directory.Delete(virtualDir, true);
+                    ClearVirtualShareDirectory(virtualDir);
                 }
                 AppendLog("临时缓存与虚拟符号链接已清理完毕。");
                 MessageBox.Show("已成功清理系统运行产生的临时缓存与符号链接！", "清理完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -1001,7 +1221,7 @@ namespace FileBrowserGUI
             if (chkAllDrives.Checked)
             {
                 folder = PrepareSelectedDrivesDirectory();
-                AppendLog("使用多盘符共享模式，汇总盘符为：" + string.Join(" 盘, ", selectedDriveLetters.ToArray()) + " 盘");
+                AppendLog("使用多目录汇总模式：" + FormatShareSummary());
             }
             else
             {
@@ -1683,23 +1903,37 @@ namespace FileBrowserGUI
         }
     }
 
-    public class DriveSelectForm : Form
+    public class ShareSourceForm : Form
     {
-        private CheckedListBox chkList;
+        private ListBox lstPaths;
+        private Button btnAddDrive;
+        private Button btnAddFolder;
+        private Button btnRemove;
         private Button btnOK;
         private Button btnCancel;
-        private List<string> selectedLetters;
+        private List<string> paths;
 
-        public DriveSelectForm(List<string> currentSelected)
+        public ShareSourceForm(List<string> currentSelected)
         {
-            this.selectedLetters = new List<string>(currentSelected);
+            this.paths = new List<string>();
+            if (currentSelected != null)
+            {
+                for (int i = 0; i < currentSelected.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(currentSelected[i]) && !ContainsIgnoreCase(this.paths, currentSelected[i]))
+                    {
+                        this.paths.Add(currentSelected[i]);
+                    }
+                }
+            }
             InitializeUI();
+            ReloadList();
         }
 
         private void InitializeUI()
         {
-            this.Text = "选择要共享的硬盘盘符";
-            this.Size = new Size(320, 320);
+            this.Text = "选择要共享的目录";
+            this.Size = new Size(520, 380);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
@@ -1707,61 +1941,197 @@ namespace FileBrowserGUI
             this.Font = new Font("微软雅黑", 9.5F, FontStyle.Regular, GraphicsUnit.Point);
 
             Label lbl = new Label();
-            lbl.Text = "请勾选需要在网页中共享的硬盘：";
-            lbl.Bounds = new Rectangle(15, 12, 270, 20);
+            lbl.Text = "可同时加入不同硬盘上的整盘或某个文件夹：";
+            lbl.Bounds = new Rectangle(15, 12, 480, 20);
             this.Controls.Add(lbl);
 
-            chkList = new CheckedListBox();
-            chkList.Bounds = new Rectangle(15, 38, 275, 180);
-            chkList.CheckOnClick = true;
+            lstPaths = new ListBox();
+            lstPaths.Bounds = new Rectangle(15, 38, 475, 210);
+            this.Controls.Add(lstPaths);
 
-            try
-            {
-                DriveInfo[] drives = DriveInfo.GetDrives();
-                foreach (DriveInfo drive in drives)
-                {
-                    if (drive.IsReady && (drive.DriveType == DriveType.Fixed || drive.DriveType == DriveType.Removable))
-                    {
-                        string driveName = drive.Name.Replace(":\\", "").Replace(":/", "").Trim().ToUpper();
-                        string label = string.Format("{0} 盘 ({1})", driveName, string.IsNullOrEmpty(drive.VolumeLabel) ? "本地磁盘" : drive.VolumeLabel);
-                        bool isChecked = selectedLetters.Contains(driveName);
-                        chkList.Items.Add(label, isChecked);
-                    }
-                }
-            }
-            catch { }
+            btnAddDrive = new Button();
+            btnAddDrive.Text = "添加整盘...";
+            btnAddDrive.Bounds = new Rectangle(15, 258, 110, 30);
+            btnAddDrive.Click += BtnAddDrive_Click;
+            this.Controls.Add(btnAddDrive);
 
-            this.Controls.Add(chkList);
+            btnAddFolder = new Button();
+            btnAddFolder.Text = "添加文件夹...";
+            btnAddFolder.Bounds = new Rectangle(132, 258, 120, 30);
+            btnAddFolder.Click += BtnAddFolder_Click;
+            this.Controls.Add(btnAddFolder);
+
+            btnRemove = new Button();
+            btnRemove.Text = "移除所选";
+            btnRemove.Bounds = new Rectangle(259, 258, 95, 30);
+            btnRemove.Click += BtnRemove_Click;
+            this.Controls.Add(btnRemove);
 
             btnOK = new Button();
             btnOK.Text = "确定";
-            btnOK.Bounds = new Rectangle(105, 235, 85, 30);
-            btnOK.Click += (s, e) => { this.DialogResult = DialogResult.OK; this.Close(); };
+            btnOK.Bounds = new Rectangle(300, 300, 85, 30);
+            btnOK.Click += (s, e) =>
+            {
+                if (paths.Count == 0)
+                {
+                    MessageBox.Show("请至少添加一个硬盘或文件夹。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                this.DialogResult = DialogResult.OK;
+                this.Close();
+            };
             this.Controls.Add(btnOK);
 
             btnCancel = new Button();
             btnCancel.Text = "取消";
-            btnCancel.Bounds = new Rectangle(205, 235, 85, 30);
+            btnCancel.Bounds = new Rectangle(395, 300, 85, 30);
             btnCancel.Click += (s, e) => { this.DialogResult = DialogResult.Cancel; this.Close(); };
             this.Controls.Add(btnCancel);
         }
 
-        public List<string> GetSelectedDriveLetters()
+        private void ReloadList()
         {
-            List<string> list = new List<string>();
-            foreach (object item in chkList.CheckedItems)
+            lstPaths.Items.Clear();
+            for (int i = 0; i < paths.Count; i++)
             {
-                string text = item.ToString();
-                if (text.Length >= 1)
+                lstPaths.Items.Add(paths[i]);
+            }
+        }
+
+        private void AddPath(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return;
+            string normalized = raw.Trim();
+            try
+            {
+                string root = Path.GetPathRoot(normalized);
+                if (!string.IsNullOrEmpty(root) &&
+                    string.Equals(normalized.TrimEnd('\\'), root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
                 {
-                    string letter = text.Substring(0, 1).ToUpper();
-                    if (!list.Contains(letter))
+                    normalized = root;
+                }
+                else
+                {
+                    normalized = Path.GetFullPath(normalized).TrimEnd('\\');
+                }
+            }
+            catch { }
+
+            if (!Directory.Exists(normalized))
+            {
+                MessageBox.Show("目录不存在：\r\n" + normalized, "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (ContainsIgnoreCase(paths, normalized))
+            {
+                MessageBox.Show("这个路径已经添加过了。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            paths.Add(normalized);
+            ReloadList();
+            lstPaths.SelectedIndex = lstPaths.Items.Count - 1;
+        }
+
+        private void BtnAddDrive_Click(object sender, EventArgs e)
+        {
+            using (Form dlg = new Form())
+            {
+                dlg.Text = "选择整盘";
+                dlg.Size = new Size(300, 280);
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.MaximizeBox = false;
+                dlg.MinimizeBox = false;
+                dlg.Font = this.Font;
+
+                CheckedListBox chk = new CheckedListBox();
+                chk.Bounds = new Rectangle(12, 12, 260, 180);
+                chk.CheckOnClick = true;
+                try
+                {
+                    DriveInfo[] drives = DriveInfo.GetDrives();
+                    foreach (DriveInfo drive in drives)
                     {
-                        list.Add(letter);
+                        if (drive.IsReady && (drive.DriveType == DriveType.Fixed || drive.DriveType == DriveType.Removable))
+                        {
+                            string root = Path.GetPathRoot(drive.Name);
+                            string label = string.Format("{0}  ({1})", root, string.IsNullOrEmpty(drive.VolumeLabel) ? "本地磁盘" : drive.VolumeLabel);
+                            chk.Items.Add(label, ContainsIgnoreCase(paths, root));
+                        }
+                    }
+                }
+                catch { }
+                dlg.Controls.Add(chk);
+
+                Button ok = new Button();
+                ok.Text = "添加";
+                ok.Bounds = new Rectangle(100, 200, 80, 28);
+                ok.Click += (s2, e2) => { dlg.DialogResult = DialogResult.OK; dlg.Close(); };
+                dlg.Controls.Add(ok);
+
+                Button cancel = new Button();
+                cancel.Text = "取消";
+                cancel.Bounds = new Rectangle(190, 200, 80, 28);
+                cancel.Click += (s2, e2) => { dlg.DialogResult = DialogResult.Cancel; dlg.Close(); };
+                dlg.Controls.Add(cancel);
+
+                if (dlg.ShowDialog(this) == DialogResult.OK)
+                {
+                    foreach (object item in chk.CheckedItems)
+                    {
+                        string text = item.ToString();
+                        int space = text.IndexOf(' ');
+                        string root = space > 0 ? text.Substring(0, space) : text;
+                        AddPath(root);
                     }
                 }
             }
-            return list;
+        }
+
+        private void BtnAddFolder_Click(object sender, EventArgs e)
+        {
+            using (FolderBrowserDialog browse = new FolderBrowserDialog())
+            {
+                browse.Description = "选择要共享的文件夹（可以来自任意硬盘）：";
+                browse.ShowNewFolderButton = false;
+                if (browse.ShowDialog(this) == DialogResult.OK)
+                {
+                    AddPath(browse.SelectedPath);
+                }
+            }
+        }
+
+        private void BtnRemove_Click(object sender, EventArgs e)
+        {
+            int index = lstPaths.SelectedIndex;
+            if (index < 0 || index >= paths.Count)
+            {
+                MessageBox.Show("请先在列表中选中要移除的路径。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            paths.RemoveAt(index);
+            ReloadList();
+            if (lstPaths.Items.Count > 0)
+            {
+                lstPaths.SelectedIndex = Math.Min(index, lstPaths.Items.Count - 1);
+            }
+        }
+
+        public List<string> GetSelectedPaths()
+        {
+            return new List<string>(paths);
+        }
+
+        private static bool ContainsIgnoreCase(List<string> list, string path)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (string.Equals(list[i], path, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 
